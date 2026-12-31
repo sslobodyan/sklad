@@ -1,11 +1,8 @@
 <?php
 /**
- * Складський облік — Точка входу (DEBUG)
+ * Складський облік — Точка входу
+ * MVC Router
  */
-
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
 
 header('Content-Security-Policy: frame-ancestors *');
 
@@ -30,19 +27,6 @@ date_default_timezone_set('Europe/Kyiv');
 session_start();
 define('ROOT_PATH', __DIR__);
 define('BASE_PATH', $scriptDir === '/' ? '' : $scriptDir);
-
-$reqId = substr(bin2hex(random_bytes(4)), 0, 8);
-$dbg = function (string $msg) use ($reqId): void {
-    $sid = substr(session_id(), 0, 8);
-    $uri = $_SERVER['REQUEST_URI'] ?? '';
-    $ref = $_SERVER['HTTP_REFERER'] ?? '';
-    error_log("[sklad dbg #{$reqId} sid={$sid}] {$msg} | uri={$uri} | ref={$ref}");
-};
-
-$dbg('start auth=' . (!empty($_SESSION['nc_user']) ? $_SESSION['nc_user'] : 'guest')
-    . ' db_group=' . ($_SESSION['nc_db_group'] ?? '-')
-    . ' groups=' . implode(',', $_SESSION['nc_groups'] ?? [])
-    . ' cookies=' . json_encode(array_keys($_COOKIE)));
 
 spl_autoload_register(function ($class) {
     $dirs = ['core', 'models', 'controllers', 'controllers/traits', 'helpers'];
@@ -83,17 +67,18 @@ if ($ncUser !== null && $ncSig !== null) {
     $sigValid = ($secret !== '' && hash_equals($expectedSig, (string)$ncSig));
     $tsValid = ($tsInt > 0 && abs(time() - $tsInt) < $maxAge);
 
-    $dbg('nc_auth user=' . $ncUser . ' groups_raw=' . ($ncGroups ?? '')
-        . ' sig_ok=' . ($sigValid ? 1 : 0)
-        . ' ts_ok=' . ($tsValid ? 1 : 0)
-        . ' age=' . (time() - $tsInt) . 's max_age=' . $maxAge
-        . ' secret_set=' . ($secret !== '' ? 1 : 0));
-
     if (!$sigValid || !$tsValid) {
+        error_log(sprintf(
+            '[sklad auth] NC HMAC rejected user=%s sig_ok=%d ts_ok=%d',
+            $ncUser,
+            $sigValid ? 1 : 0,
+            $tsValid ? 1 : 0
+        ));
         session_unset();
         session_destroy();
-        $reason = !$sigValid ? 'Невірний підпис Nextcloud (перевірте config/nc_auth.php)' : 'Час дії підпису Nextcloud вичерпано';
-        $dbg('redirect login: ' . $reason);
+        $reason = !$sigValid
+            ? 'Невірний підпис Nextcloud (перевірте config/nc_auth.php)'
+            : 'Час дії підпису Nextcloud вичерпано';
         header('Location: ' . BASE_PATH . '/login.php?error=' . urlencode($reason));
         exit;
     }
@@ -104,7 +89,6 @@ if ($ncUser !== null && $ncSig !== null) {
 
     $dbConfigFile = ROOT_PATH . '/config/databases.php';
     if (!file_exists($dbConfigFile)) {
-        $dbg('missing config/databases.php');
         session_unset();
         session_destroy();
         header('Location: ' . BASE_PATH . '/login.php?error=' . urlencode('Файл конфігурації баз даних не знайдено'));
@@ -125,7 +109,6 @@ if ($ncUser !== null && $ncSig !== null) {
     }
 
     if ($matchedGroup === null) {
-        $dbg('no db group matched; keys=' . implode(',', array_keys($databases)));
         session_unset();
         session_destroy();
         header('Location: ' . BASE_PATH . '/login.php?error=' . urlencode('Ваша група не має доступу до жодної бази даних'));
@@ -140,9 +123,7 @@ if ($ncUser !== null && $ncSig !== null) {
     if (empty($_SESSION['last_login'])) {
         $_SESSION['last_login'] = date('Y-m-d H:i:s');
     }
-    $dbg('nc_auth ok -> db_group=' . $matchedGroup);
 } elseif (empty($_SESSION['nc_user'])) {
-    $dbg('no session user -> redirect login.php');
     header('Location: ' . BASE_PATH . '/login.php');
     exit;
 }
@@ -152,8 +133,7 @@ define('NC_DISPLAY_NAME', $_SESSION['nc_display_name'] ?? '');
 define('NC_GROUPS', $_SESSION['nc_groups'] ?? []);
 define('NC_DB_GROUP', $_SESSION['nc_db_group'] ?? '');
 
-if (empty(NC_DB_GROUP) || !isDatabaseInstalledByGroup(NC_DB_GROUP, $dbg)) {
-    $dbg('db not installed for group=' . NC_DB_GROUP);
+if (empty(NC_DB_GROUP) || !isDatabaseInstalledByGroup(NC_DB_GROUP)) {
     session_unset();
     session_destroy();
     header('Location: ' . BASE_PATH . '/login.php?error=' . urlencode('База даних не встановлена або не існує'));
@@ -164,7 +144,6 @@ try {
     Database::resetInstance();
     $db = Database::getInstance(NC_DB_GROUP);
 } catch (Exception $e) {
-    $dbg('db connect exception: ' . $e->getMessage());
     $error = 'Помилка підключення до бази даних: ' . $e->getMessage();
     session_unset();
     session_destroy();
@@ -188,13 +167,11 @@ if (BASE_PATH !== '' && strpos($route, BASE_PATH) === 0) {
 $route = trim($route, '/');
 
 if ($route === '') {
-    $dbg('empty route -> /dashboard');
     header('Location: ' . BASE_PATH . '/dashboard');
     exit;
 }
 
 if ($route === 'logout') {
-    $dbg('logout');
     session_unset();
     session_destroy();
     header('Location: ' . BASE_PATH . '/login.php');
@@ -224,7 +201,6 @@ if ($controllerName === 'ResourcesController' && $action === 'export') {
 
 $controllerFile = ROOT_PATH . '/controllers/' . $controllerName . '.php';
 if (!file_exists($controllerFile)) {
-    $dbg('404 controller missing: ' . $controllerName);
     http_response_code(404);
     require ROOT_PATH . '/views/errors/404.php';
     exit;
@@ -243,21 +219,13 @@ if (
     $skipAccessCheck = !$menuItem;
 }
 
-$can = true;
-if (!empty(NC_USER) && !$skipAccessCheck) {
-    $can = $permManager->canAccess(NC_USER, $baseController, $action);
-}
-$dbg('route=' . $route . ' ctrl=' . $controllerName . ' action=' . $action
-    . ' skip=' . ($skipAccessCheck ? 1 : 0) . ' can=' . ($can ? 1 : 0));
-
-if (!empty(NC_USER) && !$skipAccessCheck && !$can) {
+if (!empty(NC_USER) && !$skipAccessCheck && !$permManager->canAccess(NC_USER, $baseController, $action)) {
     if (PermissionManager::isAjax()) {
         http_response_code(403);
         echo json_encode(['success' => false, 'error' => 'Доступ заборонено'], JSON_UNESCAPED_UNICODE);
         exit;
     }
     $_SESSION['flash_messages'] = [['type' => 'error', 'message' => 'Доступ заборонено']];
-    $dbg('denied -> redirect /dashboard');
     header('Location: ' . BASE_PATH . '/dashboard');
     exit;
 }
@@ -266,7 +234,6 @@ try {
     $controller = new $controllerName($db);
 
     if (!method_exists($controller, $action)) {
-        $dbg('404 method missing: ' . $controllerName . '::' . $action);
         http_response_code(404);
         require ROOT_PATH . '/views/errors/404.php';
         exit;
@@ -278,22 +245,20 @@ try {
         $controller->$action();
     }
 } catch (Throwable $e) {
-    $dbg('THROWABLE ' . get_class($e) . ': ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
+    error_log('[sklad error] ' . get_class($e) . ': ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
     http_response_code(500);
     echo '<h1>Помилка сервера</h1><p>' . htmlspecialchars($e->getMessage()) . '</p>';
 }
 
-function isDatabaseInstalledByGroup(string $group, callable $dbg): bool
+function isDatabaseInstalledByGroup(string $group): bool
 {
     $lockFile = ROOT_PATH . '/config/installed_' . $group . '.lock';
     if (!file_exists($lockFile)) {
-        $dbg('lock missing: ' . $lockFile);
         return false;
     }
 
     $databases = require ROOT_PATH . '/config/databases.php';
     if (!isset($databases[$group])) {
-        $dbg('group not in databases.php: ' . $group);
         return false;
     }
 
@@ -306,7 +271,6 @@ function isDatabaseInstalledByGroup(string $group, callable $dbg): bool
         $pdo->query("SELECT 1 FROM user_roles LIMIT 1");
         return true;
     } catch (Exception $e) {
-        $dbg('installed check failed: ' . $e->getMessage());
         return false;
     }
 }
