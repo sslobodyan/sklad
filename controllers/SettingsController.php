@@ -1,16 +1,11 @@
 <?php
-/**
- * Контролер налаштувань (глобальний діапазон дат)
- */
 
 class SettingsController extends Controller
 {
-    /**
-     * Перевірка чи користувач є адміністратором
-     */
+    use AuthorizeTrait;
+
     private function isAdmin(): bool
     {
-        // Перевіряємо групи Nextcloud
         $ncGroups = $_SESSION['nc_groups'] ?? [];
         return in_array('admin', $ncGroups, true);
     }
@@ -33,47 +28,65 @@ class SettingsController extends Controller
         $this->redirect('/');
     }
 
-    public function preset($type): void
-    {
-        $dateFrom = '';
-        $dateTo = '';
-        
-        switch ($type) {
-            case 'current-month':
-                $dateFrom = date('Y-m-01');
-                $dateTo = date('Y-m-t');
-                break;
-            case 'last-month':
-                $dateFrom = date('Y-m-01', strtotime('-1 month'));
-                $dateTo = date('Y-m-t', strtotime('-1 month'));
-                break;
-            case 'today':
-                $dateFrom = date('Y-m-d');
-                $dateTo = date('Y-m-d');
-                break;
-            case 'current-year':
-                $year = date('Y');
-                $dateFrom = $year . '-01-01';
-                $dateTo = $year . '-12-31';
-                break;
-            default:
-                $this->redirect('/');
-                return;
-        }
-        
-        self::saveDateRange($dateFrom, $dateTo);
-        
-        $referer = $_SERVER['HTTP_REFERER'] ?? BASE_PATH . '/';
-        header('Location: ' . $referer);
-        exit;
+
+public function preset($type): void
+{
+    // Отримуємо поточний URL з GET параметра
+    $returnUrl = $_GET['return'] ?? '';
+    
+    // Встановлюємо нові дати
+    $dateFrom = '';
+    $dateTo = '';
+    
+    switch ($type) {
+        case 'current-month':
+            $dateFrom = date('Y-m-01');
+            $dateTo = date('Y-m-t');
+            break;
+        case 'last-month':
+            $dateFrom = date('Y-m-01', strtotime('-1 month'));
+            $dateTo = date('Y-m-t', strtotime('-1 month'));
+            break;
+        case 'today':
+            $dateFrom = date('Y-m-d');
+            $dateTo = date('Y-m-d');
+            break;
+        case 'current-year':
+            $year = date('Y');
+            $dateFrom = $year . '-01-01';
+            $dateTo = $year . '-12-31';
+            break;
+        default:
+            $this->redirect('/');
+            return;
     }
+    
+    self::saveDateRange($dateFrom, $dateTo);
+    
+    // Оновлюємо дати в return URL, якщо він є
+    if (!empty($returnUrl)) {
+        $parsedUrl = parse_url($returnUrl);
+        $query = [];
+        if (isset($parsedUrl['query'])) {
+            parse_str($parsedUrl['query'], $query);
+        }
+        $query['date_from'] = $dateFrom;
+        $query['date_to'] = $dateTo;
+        $newQuery = http_build_query($query);
+        $newUrl = $parsedUrl['path'] . '?' . $newQuery;
+        header('Location: ' . $newUrl);
+    } else {
+        header('Location: ' . BASE_PATH . '/movements');
+    }
+    exit;
+}
 
     public static function saveDateRange(string $from, string $to): void
     {
         $expire = time() + 365 * 86400;
         $path = BASE_PATH . '/';
         $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
-        
+
         setcookie('sklad_date_from', $from, [
             'expires' => $expire,
             'path' => $path,
@@ -81,6 +94,7 @@ class SettingsController extends Controller
             'httponly' => true,
             'samesite' => 'None',
         ]);
+
         setcookie('sklad_date_to', $to, [
             'expires' => $expire,
             'path' => $path,
@@ -105,6 +119,8 @@ class SettingsController extends Controller
 
     public function closeperiod(): void
     {
+        $this->checkAccess('closeperiod');
+        
         if ($this->isPost()) {
             $config = new ConfigModel($this->db);
             $date = $this->post('closed_date');
@@ -122,13 +138,10 @@ class SettingsController extends Controller
         exit;
     }
 
-    /**
-     * Сторінка налаштувань "тупого складу" (заправка)
-     * Доступна тільки адміністраторам
-     */
     public function simple(): void
     {
-        // Перевірка прав доступу
+        $this->checkAccess('simple');
+        
         if (!$this->isAdmin()) {
             $this->flash('error', 'Доступ заборонено. Тільки для адміністраторів.');
             $this->redirect('/');
@@ -157,12 +170,10 @@ class SettingsController extends Controller
         ]);
     }
 
-    /**
-     * Зберегти налаштування "тупого складу"
-     */
     public function simplesave(): void
     {
-        // Перевірка прав доступу
+        $this->checkAccess('simplesave');
+        
         if (!$this->isAdmin()) {
             $this->jsonResponse(['success' => false, 'error' => 'Доступ заборонено']);
             return;
@@ -177,14 +188,12 @@ class SettingsController extends Controller
         
         $warehouseId = (int)$this->post('simple_warehouse') ?: null;
         
-        // Парсимо comma-separated рядок у масив
         $materialIdsRaw = $this->post('simple_materials');
         $materialIds = [];
         if (!empty($materialIdsRaw)) {
             $materialIds = array_map('intval', explode(',', $materialIdsRaw));
         }
         
-        // Парсимо comma-separated рядок у масив для складів
         $warehouseIdsRaw = $this->post('simple_warehouses');
         $warehouseIds = [];
         if (!empty($warehouseIdsRaw)) {
@@ -199,11 +208,10 @@ class SettingsController extends Controller
         $this->redirect('/settings/simple');
     }
 
-    /**
-     * Отримати список складів та матеріалів (AJAX)
-     */
     public function simpledata(): void
     {
+        $this->checkAccess('simpledata');
+        
         if (!$this->isAdmin()) {
             $this->jsonResponse(['success' => false, 'error' => 'Доступ заборонено']);
             return;
@@ -220,6 +228,41 @@ class SettingsController extends Controller
             'currentWarehouse' => $config->getSimpleWarehouse(),
             'currentMaterials' => $config->getSimpleMaterials(),
         ]);
+    }
+
+
+    /**
+     * Скануємо директорію контролерів
+     */
+    private function scanControllers(): array
+    {
+        $controllersDir = ROOT_PATH . '/controllers/';
+        $files = glob($controllersDir . '*Controller.php');
+        
+        $controllers = [];
+        $excludePatterns = ['Export', 'Import', 'Helper', 'Report', 'Rates', 'SimpleDataHelper'];
+        
+        foreach ($files as $file) {
+            $basename = basename($file, 'Controller.php');
+            
+            $excluded = false;
+            foreach ($excludePatterns as $pattern) {
+                if (strpos($basename, $pattern) !== false) {
+                    $excluded = true;
+                    break;
+                }
+            }
+            
+            if ($excluded || in_array($basename, ['Model', 'Controller', 'Database'])) {
+                continue;
+            }
+            
+            $key = strtolower($basename);
+            $controllers[$key] = $basename;
+        }
+        
+        ksort($controllers);
+        return $controllers;
     }
 
     private function jsonResponse(array $data): void

@@ -10,6 +10,7 @@ class ResourcesController extends Controller
 {
     use ResourceValidationTrait;
     use ResourceContextTrait;
+    use AuthorizeTrait;
 
     private ResourceModel $model;
     private MovementModel $movementModel;
@@ -21,8 +22,65 @@ class ResourcesController extends Controller
         $this->movementModel = new MovementModel($db);
     }
 
-    public function index(): void
+public function index(): void
+{
+    $this->checkAccess('index');
+    
+    $highlightId = $this->get('highlight');
+    
+    $filters = [
+        'warehouse_id' => $this->get('warehouse_id'),
+        'resource_type_id' => $this->get('resource_type_id'),
+        'date_from' => $this->get('date_from'),
+        'date_to' => $this->get('date_to'),
+    ];
+
+    if ($highlightId) {
+        $filters = ['warehouse_id' => '', 'resource_type_id' => '', 'date_from' => '', 'date_to' => ''];
+    }
+
+    $allowedWarehouses = $this->getPermManager()->getAllowedWarehouses(NC_USER);
+    $logs = $this->model->getLogs($filters, $allowedWarehouses);
+    
+    // Фільтрація складів та типів для випадаючих списків
+    $whWithRes = $this->model->getWarehousesWithResources($allowedWarehouses);
+    $whWithRes = $this->filterWarehouses($whWithRes);
+    
+    $types = $this->model->getTypes();
+    $types = $this->filterResourceTypes($types);
+
+    $prevDates = [];
+    foreach ($logs as $l) {
+        $prev = $this->db->query(
+            "SELECT log_date FROM resource_logs 
+             WHERE warehouse_id = ? AND resource_type_id = ? AND id < ? 
+             ORDER BY log_date DESC, id DESC LIMIT 1",
+            [$l['warehouse_id'], $l['resource_type_id'], $l['id']]
+        )->fetch();
+        if ($prev) {
+            $d = new \DateTime($prev['log_date']);
+            $d->modify('+1 day');
+            $prevDates[$l['id']] = $d->format('Y-m-d');
+        }
+    }
+
+    $this->render('resources/index', [
+        'title' => 'Витрата ресурсів',
+        'logs' => $logs,
+        'warehousesWithResources' => $whWithRes,
+        'types' => $types,
+        'filters' => $filters,
+        'highlightId' => $highlightId,
+        'prevDates' => $prevDates,
+        'activePage' => 'resources',
+    ]);
+}
+
+    public function index_old(): void
     {
+        
+        $this->checkAccess('index');
+
         $highlightId = $this->get('highlight');
         
         $filters = [
@@ -69,6 +127,9 @@ class ResourcesController extends Controller
 
     public function add(): void
     {
+        
+        $this->checkAccess('add');
+
         if (!$this->isPost()) {
             $this->redirect('resources');
             return;
@@ -125,6 +186,9 @@ class ResourcesController extends Controller
 
     public function editlog($id = null): void
     {
+        
+        $this->checkAccess('editlog');
+
         if (!$this->isPost() || !$id) {
             $this->redirect('resources');
             return;
@@ -189,6 +253,9 @@ class ResourcesController extends Controller
 
     public function deletelog($id): void
     {
+        
+        $this->checkAccess('deletelog');
+
         $config = new ConfigModel($this->db);
         $log = $this->db->query("SELECT * FROM resource_logs WHERE id = ?", [(int)$id])->fetch();
 
@@ -234,6 +301,9 @@ class ResourcesController extends Controller
 
 public function getlog($id = null): void
 {
+        
+    $this->checkAccess('getlog');
+
     if (!$id) {
         $this->json(['success' => false, 'error' => 'ID не вказано']);
         return;
@@ -256,6 +326,9 @@ public function getlog($id = null): void
 
 public function getrate($id = null): void
 {
+        
+    $this->checkAccess('getrate');
+
     if (!$id) {
         $this->json(['success' => false, 'error' => 'ID не вказано']);
         return;
@@ -286,6 +359,9 @@ public function getrate($id = null): void
 
 public function gettype($id = null): void
 {
+        
+    $this->checkAccess('gettype');
+
     if (!$id) {
         $this->json(['success' => false, 'error' => 'ID не вказано']);
         return;

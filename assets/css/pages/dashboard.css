@@ -96,15 +96,15 @@
 /* Stats grid */
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 16px;
     margin-bottom: 32px;
 }
 
 .stat-card {
     background: var(--surface);
-    border-radius: 16px;
-    padding: 20px;
+    border-radius: 12px;
+    padding: 12px 8px;
     text-align: center;
     border: 1px solid var(--border);
     transition: transform 0.2s, box-shadow 0.2s;
@@ -116,18 +116,18 @@
 }
 
 .stat-icon {
-    font-size: 32px;
-    margin-bottom: 12px;
+    font-size: 28px;
+    margin-bottom: 8px;
 }
 
 .stat-value {
-    font-size: 32px;
+    font-size: 24px;
     font-weight: 700;
     color: #1a237e;
 }
 
 .stat-label {
-    font-size: 13px;
+    font-size: 11px;
     color: var(--text-secondary);
     margin-top: 4px;
 }
@@ -144,18 +144,22 @@
     justify-content: space-between;
     align-items: center;
     padding: 16px 20px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 2px solid var(--blue);
+    background: #f8f9fb;
     flex-wrap: wrap;
 }
 
 .recent-movements .card-header h2 {
     margin: 0;
-    font-size: 18px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--blue);
 }
 
 .recent-movements .link {
     color: var(--blue);
     font-size: 14px;
+    font-weight: 500;
 }
 
 .recent-movements .empty-state {
@@ -245,11 +249,11 @@
     }
     
     .stat-card {
-        padding: 16px;
+        padding: 8px;
     }
     
     .stat-value {
-        font-size: 24px;
+        font-size: 20px;
     }
     
     .recent-movements .data-table th,
@@ -261,4 +265,37 @@
     .recent-movements .note-cell {
         max-width: 120px;
     }
+}
+
+.stats-grid a.stat-card {
+    text-decoration: none;
+}
+
+.stats-grid a.stat-card:hover {
+    text-decoration: none;
+}
+
+
+.logout-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 50%;
+    transition: background 0.2s;
+}
+
+.logout-btn:hover {
+    background: rgba(255,255,255,0.3);
+    text-decoration: none;
+}
+
+.logout-btn svg {
+    stroke: white;
+}
+
+span.db-name {
+	font-weight: 800;
 }
