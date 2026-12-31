@@ -75,7 +75,7 @@ class PermissionManager
         }
 
         if ($accessLevel === 'view') {
-            return in_array($action, self::VIEW_METHODS);
+            return in_array($action, self::VIEW_METHODS, true);
         }
 
         if ($accessLevel === 'edit') {
@@ -104,12 +104,12 @@ class PermissionManager
         if ($this->isAdminFromSession()) {
             return null;
         }
-        
+
         $user = $this->getUserRoleModel()->getUser($ncUser);
         if (!$user) {
             return [];
         }
-        
+
         return $user['allowed_warehouses'];
     }
 
@@ -174,9 +174,9 @@ class PermissionManager
             return $types;
         }
 
-        return array_filter($types, function($type) use ($allowed) {
+        return array_filter($types, function ($type) use ($allowed) {
             $id = is_array($type) ? $type['id'] : $type;
-            return in_array($id, $allowed);
+            return in_array($id, $allowed, true);
         });
     }
 
@@ -222,7 +222,7 @@ class PermissionManager
         $detailsJson = $details ? json_encode($details, JSON_UNESCAPED_UNICODE) : null;
 
         $this->db->query(
-            "INSERT INTO user_activity_log (nc_user, action, controller, item_id, details, ip_address, user_agent) 
+            "INSERT INTO user_activity_log (nc_user, action, controller, item_id, details, ip_address, user_agent)
              VALUES (?, ?, ?, ?, ?, ?, ?)",
             [$ncUser, $action, $controller, $itemId, $detailsJson, $ip, $userAgent]
         );
@@ -235,14 +235,14 @@ class PermissionManager
 
     public static function isAjax(): bool
     {
-        return !empty($_SERVER['HTTP_X_REQUESTED_WITH']) && 
-               strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
+        return !empty($_SERVER['HTTP_X_REQUESTED_WITH'])
+            && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
     }
 
     private function isAdminFromSession(): bool
     {
         $groups = $_SESSION['nc_groups'] ?? [];
-        return in_array('admin', $groups);
+        return in_array('admin', $groups, true);
     }
 
     public function syncCurrentUser(): void
@@ -250,33 +250,35 @@ class PermissionManager
         $ncUser = self::getCurrentUser();
         if (!empty($ncUser)) {
             $this->getUserRoleModel()->syncFromSession();
+            $this->getPermissionModel()->ensureDashboardViewPermission($ncUser);
         }
     }
-public function getAllowedMaterials(string $ncUser): ?array
-{
-    if ($this->isAdminFromSession()) {
-        return null;
-    }
-    
-    $user = $this->getUserRoleModel()->getUser($ncUser);
-    if (!$user) {
-        return [];
-    }
-    
-    return $user['allowed_materials'];
-}
 
-public function getAllowedResourceTypes(string $ncUser): ?array
-{
-    if ($this->isAdminFromSession()) {
-        return null;
+    public function getAllowedMaterials(string $ncUser): ?array
+    {
+        if ($this->isAdminFromSession()) {
+            return null;
+        }
+
+        $user = $this->getUserRoleModel()->getUser($ncUser);
+        if (!$user) {
+            return [];
+        }
+
+        return $user['allowed_materials'];
     }
-    
-    $user = $this->getUserRoleModel()->getUser($ncUser);
-    if (!$user) {
-        return [];
+
+    public function getAllowedResourceTypes(string $ncUser): ?array
+    {
+        if ($this->isAdminFromSession()) {
+            return null;
+        }
+
+        $user = $this->getUserRoleModel()->getUser($ncUser);
+        if (!$user) {
+            return [];
+        }
+
+        return $user['allowed_resource_types'];
     }
-    
-    return $user['allowed_resource_types'];
-}
 }

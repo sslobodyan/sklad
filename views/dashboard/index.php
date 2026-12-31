@@ -2,11 +2,11 @@
 <div class="welcome-card">
     <div class="welcome-text">
         <h1>Вітаємо, <?= htmlspecialchars($displayName ?: ($username ?: 'Гість')) ?>!</h1>
-        <p>Система складського обліку 
-		<?php if (!empty($_SESSION['nc_db_group'])): ?>
+        <p>Система складського обліку
+        <?php if (!empty($_SESSION['nc_db_group'])): ?>
         <span class="db-name"><?= htmlspecialchars($_SESSION['nc_db_group']) ?></span>
         <?php endif; ?>
-		</p>
+        </p>
         <?php if ($username): ?>
         <div class="welcome-details">
             <span class="badge badge-secondary">
@@ -42,21 +42,20 @@
     </div>
     <?php endif; ?>
 
-        <button class="icon-btn" onclick="openChangePasswordModal()" title="Змінити пароль">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-            </svg>
-        </button>
+    <button class="icon-btn" onclick="openChangePasswordModal()" title="Змінити пароль">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+    </button>
 
-        <a href="<?= $basePath ?>/logout" class="logout-btn" title="Вихід">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                <polyline points="16 17 21 12 16 7"/>
-                <line x1="21" y1="12" x2="9" y2="12"/>
-            </svg>
-        </a>
-
+    <a href="<?= $basePath ?>/logout" class="logout-btn" title="Вихід">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+    </a>
 </div>
 
 <!-- Статистика -->
@@ -71,13 +70,6 @@
         <div class="stat-value"><?= $stats['materials'] ?></div>
         <div class="stat-label">Матеріалів</div>
     </a>
-<!--
-    <a href="<?= $basePath ?>/resourceTypes" class="stat-card">
-        <div class="stat-icon"><?= $resourceTypeIcon ?? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h7"/></svg>' ?></div>
-        <div class="stat-value"><?= $stats['resource_types'] ?></div>
-        <div class="stat-label">Типів ресурсів</div>
-    </a>
--->
     <a href="<?= $basePath ?>/movements" class="stat-card">
         <div class="stat-icon"><?= $movementIcon ?? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3l4 8 5-5 5 15H2L8 3z"/></svg>' ?></div>
         <div class="stat-value"><?= $stats['movements_today'] ?></div>
@@ -90,6 +82,7 @@
     </a>
 </div>
 
+<?php if (!empty($canViewMovements)): ?>
 <!-- Останні рухи -->
 <h2><span class="table-last-head">Останні переміщення:</span></h2>
 <div class="card card-stretch">
@@ -120,6 +113,8 @@
         </table>
     </div>
     <div class="card-footer-info">Показано: <?= count($stats['last_movements']) ?> записів</div>
+</div>
+<?php endif; ?>
 
 <!-- Модальне вікно зміни пароля -->
 <div id="changePasswordModal" class="modal" style="display: none;">
@@ -235,31 +230,31 @@ function closeChangePasswordModal() {
 
 function submitChangePassword(event) {
     event.preventDefault();
-    
+
     const currentPassword = document.getElementById('current_password').value;
     const newPassword = document.getElementById('new_password').value;
     const confirmPassword = document.getElementById('confirm_password').value;
     const errorDiv = document.getElementById('passwordError');
-    
+
     if (newPassword.length < 6) {
         errorDiv.textContent = 'Новий пароль повинен містити не менше 6 символів';
         errorDiv.style.display = 'block';
         return;
     }
-    
+
     if (newPassword !== confirmPassword) {
         errorDiv.textContent = 'Новий пароль і підтвердження не співпадають';
         errorDiv.style.display = 'block';
         return;
     }
-    
+
     fetch(window.basePath + '/dashboard/changePassword', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
             'X-Requested-With': 'XMLHttpRequest'
         },
-        body: 'current_password=' + encodeURIComponent(currentPassword) + 
+        body: 'current_password=' + encodeURIComponent(currentPassword) +
               '&new_password=' + encodeURIComponent(newPassword) +
               '&confirm_password=' + encodeURIComponent(confirmPassword)
     })
@@ -273,21 +268,15 @@ function submitChangePassword(event) {
             errorDiv.style.display = 'block';
         }
     })
-    .catch(error => {
+    .catch(() => {
         errorDiv.textContent = 'Помилка при зміні пароля';
         errorDiv.style.display = 'block';
     });
 }
 
-// Закриття модалки при кліку поза нею
-document.getElementById('changePasswordModal').addEventListener('click', function(e) {
+document.getElementById('changePasswordModal').addEventListener('click', function (e) {
     if (e.target === this) {
         closeChangePasswordModal();
     }
 });
 </script>
-
-
-</div>
-
-

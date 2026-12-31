@@ -29,7 +29,7 @@ function isDatabaseInstalled($group, $config) {
     if (!file_exists($lockFile)) {
         return false;
     }
-    
+
     try {
         $dsn = "mysql:host={$config['host']};dbname={$config['name']};charset=utf8mb4";
         $pdo = new PDO($dsn, $config['user'], $config['pass']);
@@ -200,26 +200,26 @@ $selectedDbGroup = $_GET['db_group'] ?? '';
             </div>
             <div class="login-title">Складський облік</div>
             <div class="login-subtitle">Вхід в систему</div>
-            
+
             <?php if ($error): ?>
             <div class="error-message"><?= htmlspecialchars($error) ?></div>
             <?php endif; ?>
-            
+
             <?php if ($installNeeded): ?>
             <div class="info-message">Обрана база даних не встановлена. Будь ласка, встановіть її нижче.</div>
             <?php endif; ?>
-            
+
             <?php if (!empty($installedGroups)): ?>
             <form method="post" action="<?= BASE_PATH ?>/login_process.php">
                 <div class="form-group">
-                    <label class="form-label">Логін <span class="required-field">*</span></label>
+                    <label class="form-label">Логін або Email <span class="required-field">*</span></label>
                     <input type="text" name="username" class="form-input" required autofocus>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Пароль <span class="required-field">*</span></label>
                     <input type="password" name="password" class="form-input" required>
                 </div>
-                
+
                 <?php if (count($installedGroups) == 1): ?>
                     <input type="hidden" name="db_group" value="<?= htmlspecialchars($installedGroups[0]) ?>">
                 <?php else: ?>
@@ -235,7 +235,7 @@ $selectedDbGroup = $_GET['db_group'] ?? '';
                     </select>
                 </div>
                 <?php endif; ?>
-                
+
                 <button type="submit" class="btn">Увійти</button>
             </form>
             <?php else: ?>
@@ -243,10 +243,10 @@ $selectedDbGroup = $_GET['db_group'] ?? '';
                 Немає встановлених баз даних. Будь ласка, встановіть базу нижче.
             </div>
             <?php endif; ?>
-            
+
             <?php if (!empty($notInstalledGroups)): ?>
             <div class="divider"><span>АБО</span></div>
-            
+
             <div class="install-list">
                 <?php foreach ($notInstalledGroups as $group): ?>
                 <div class="install-item">
